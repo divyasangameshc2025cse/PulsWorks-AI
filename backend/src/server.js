@@ -4,16 +4,16 @@ import usersRouter from "./routes/users.js"
 import cors from "cors"
 import mongoose from "mongoose";
 import authRouter from "./routes/auth.js"
-import { requireAuth } from "./middleware/authMiddleware.js";
+import requireAuth from "./middlewares/auth.js";
 const app= express()
 
 
 app.use(express.json());
 app.use(cors())
 
-app.use('/api/tasks',tasksRouter);
 app.use('/api/users',usersRouter);
 app.use("/api/auth",authRouter);
+app.use("/api/tasks", requireAuth, tasksRouter);
 
 // app.listen(3000,()=>{
 //     console.log("API running at http://localhost:3000")
@@ -39,8 +39,6 @@ app.use((req,res, next)=>{
     next();
 });
 
-app.use("/api/tasks",requireAuth,tasksRouter);
-app.use("/api/auth",authRouter);
 //MongoDB connection
 
 mongoose.connect('mongodb://localhost:27017/Pulse-AI').then(()=>{

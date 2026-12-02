@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import api from "../api/client.js";
+import api from "../api.js";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -26,6 +26,7 @@ const Login = () => {
         setSuccess("Account created. Log in with your email and password.");
       } else {
         const response = await api.post("/auth/login", { email, password });
+        localStorage.setItem("token", response.data.token);
         sessionStorage.setItem("isAuthenticated", "true");
         sessionStorage.setItem("currentUserEmail", response.data.user.email);
         navigate("/home", { replace: true });

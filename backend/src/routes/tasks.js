@@ -21,7 +21,7 @@ const router = Router()
 // let nextId = 3
 
 router.get("/", (req, res) => {
-    Task.find({userId:req.uswr.userId}).then((result) => {
+    Task.find({ userId: req.user.userId }).then((result) => {
         res.json(result);
     }).catch((err) => {
         res.status(400).json({ error: err });

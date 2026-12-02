@@ -4,6 +4,7 @@ const Sidebar = ({ children, isActivityOpen, onToggleActivity }) => {
     const navigate = useNavigate();
 
     const handleLogout = () => {
+        localStorage.removeItem("token");
         sessionStorage.removeItem("isAuthenticated");
         sessionStorage.removeItem("currentUserEmail");
         navigate("/login", { replace: true });

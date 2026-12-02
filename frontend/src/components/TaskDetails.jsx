@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
-import api from "../api/client.js";
+import api from "../api.js";
 
 const TaskDetails = () => {
     const { id } = useParams();

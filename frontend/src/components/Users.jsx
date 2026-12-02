@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Link } from "react-router";
-import api from "../api/client.js";
+import api from "../api.js";
 
 const userSchema = z.object({
     name: z.string().min(1, "Name is required"),

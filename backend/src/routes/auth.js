@@ -1,6 +1,8 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import { JWT_SECRET } from "../middlewares/auth.js";
 
 const router = Router();
 router.post("/signup", async (req, res) => {
@@ -61,8 +63,11 @@ router.post("/login", async (req, res) => {
             return res.status(401).json({ message: "Invalid email or password" });
         }
 
+        const token = jwt.sign({ userId: user._id.toString() }, JWT_SECRET, { expiresIn: "1h" });
+
         return res.json({
             message: "Login successful",
+            token,
             user: {
                 id: user._id,
                 name: user.name,

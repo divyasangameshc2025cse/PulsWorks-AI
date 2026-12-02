@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Link, useOutletContext } from "react-router";
-import api from "../api/client.js";
+import api from "../api.js";
 
 const taskSchema = z.object({
     title: z.string().trim().min(3, "Title must be 3-120 characters").max(120, "Title must be 3-120 characters"),
