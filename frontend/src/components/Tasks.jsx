@@ -48,6 +48,8 @@ const Tasks = () => {
     const [editingTask, setEditingTask] = useState(null);
     const [activeFilter, setActiveFilter] = useState("All");
     const [isFormOpen, setIsFormOpen] = useState(false);
+    const [uploadingTaskId, setUploadingTaskId] = useState(null);
+    const [deletingImageId, setDeletingImageId] = useState(null);
     const [error, setError] = useState("");
     const {
         register,
@@ -123,6 +125,48 @@ const Tasks = () => {
             setTasks((currentTasks) => currentTasks.filter((task) => taskId(task) !== id));
         } catch (requestError) {
             setError(requestErrorMessage(requestError));
+        }
+    };
+
+    const handleImageUpload = async (event, task) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        setError("");
+        setUploadingTaskId(taskId(task));
+        const formData = new FormData();
+        formData.append("image", file);
+
+        try {
+            const response = await api.post(`/tasks/${taskId(task)}/images`, formData);
+            setTasks((currentTasks) => currentTasks.map((currentTask) =>
+                taskId(currentTask) === taskId(task) ? response.data : currentTask
+            ));
+        } catch (requestError) {
+            setError(requestErrorMessage(requestError));
+        } finally {
+            setUploadingTaskId(null);
+            event.target.value = "";
+        }
+    };
+
+    const handleDeleteImage = async (task, image) => {
+        if (!image._id) {
+            setError("This image cannot be deleted because it has no image ID.");
+            return;
+        }
+
+        setError("");
+        setDeletingImageId(String(image._id));
+        try {
+            const response = await api.delete(`/tasks/${taskId(task)}/images/${image._id}`);
+            setTasks((currentTasks) => currentTasks.map((currentTask) =>
+                taskId(currentTask) === taskId(task) ? response.data : currentTask
+            ));
+        } catch (requestError) {
+            setError(requestErrorMessage(requestError));
+        } finally {
+            setDeletingImageId(null);
         }
     };
 
@@ -212,6 +256,33 @@ const Tasks = () => {
                         <article className="task-card" key={taskId(task)}>
                             <Link className="task-card-title" to={`/task/${taskId(task)}`}>{task.title}</Link>
                             {task.description && <p className="task-description">{task.description}</p>}
+                            {task.images?.length > 0 && (
+                                <div className="task-card-images" aria-label="Task images">
+                                    {task.images.map((image) => (
+                                        <div className="task-card-image" key={image._id ?? image.publicId}>
+                                            <a
+                                                className="task-card-image-link"
+                                                href={image.url}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                aria-label={`View ${image.originalName}`}
+                                            >
+                                                <img src={image.url} alt={image.originalName} />
+                                            </a>
+                                            <button
+                                                className="task-image-delete"
+                                                type="button"
+                                                aria-label={`Delete ${image.originalName}`}
+                                                title={`Delete ${image.originalName}`}
+                                                disabled={deletingImageId === String(image._id)}
+                                                onClick={() => handleDeleteImage(task, image)}
+                                            >
+                                                <span aria-hidden="true">&times;</span>
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                             <div className="task-card-meta">
                                 <span className={statusClass(task.status)}>{normalizeStatus(task.status)}</span>
                                 {task.priority && <span className={`task-priority ${task.priority.toLowerCase()}`}>{task.priority}</span>}
@@ -222,6 +293,16 @@ const Tasks = () => {
                                     : `Owner · ${task.owner}`}
                             </p>
                             <div className="task-actions">
+                                <label className="task-action-upload">
+                                    {uploadingTaskId === taskId(task) ? "Uploading..." : "Add file"}
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        aria-label={`Add image to ${task.title}`}
+                                        disabled={uploadingTaskId === taskId(task)}
+                                        onChange={(event) => handleImageUpload(event, task)}
+                                    />
+                                </label>
                                 <button className="task-action-edit" type="button" onClick={() => handleEditTask(task)}>Edit</button>
                                 <button className="task-action-delete" type="button" onClick={() => handleDeleteTask(taskId(task))}>Delete</button>
                             </div>
