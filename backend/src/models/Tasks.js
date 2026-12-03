@@ -1,5 +1,4 @@
 import mongoose from "mongoose";
-import { required } from "zod/v4-mini";
 
 const taskSchema = new mongoose.Schema({
     title:{
@@ -34,7 +33,21 @@ const taskSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: "User",
         required: true
-    }
+    },
+    images: [{
+        url: {
+            type: String,
+            required: true
+        },
+        publicId: {
+            type: String,
+            required: true
+        },
+        originalName: {
+            type: String,
+            required: true
+        }
+    }]
 });
 
 const Task = mongoose.model("Tasks",taskSchema,"tasks");

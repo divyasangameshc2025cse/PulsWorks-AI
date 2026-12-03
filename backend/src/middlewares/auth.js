@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 
-export const JWT_SECRET = "some-random-long-string";
+export const JWT_SECRET = process.env.JWT_SECRET;
 
 const requireAuth = (req, res, next) => {
     const header = req.headers.authorization;

@@ -41,7 +41,7 @@ app.use((req,res, next)=>{
 
 //MongoDB connection
 
-mongoose.connect('mongodb://localhost:27017/Pulse-AI').then(()=>{
+mongoose.connect(process.env.MONGO_URL).then(()=>{
     console.log("MongoDB Connected");
     app.listen(3000, () => {
         console.log("API running at http://localhost:3000")
