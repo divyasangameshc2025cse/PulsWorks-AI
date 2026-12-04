@@ -145,14 +145,16 @@ router.post("/:id/images", parseImageUpload, async (req, res) => {
     return res.json(task);
 });
 
-router.post("/", (req, res) => {
+router.post("/weTask", (req, res) => {
     const { title, description = '', status = 'To Do', owner } = req.body;
     Task.insertOne({
         title: title,
         description: description,
         status: status,
         owner: owner,
-        userId: req.user.userId
+        userId: req.user.userId,
+        workspace: req.body.workspaceId,
+        taskVisibility: "Private"
     }).then((result) => {
         res.json(result);
     }).catch((err) => {
