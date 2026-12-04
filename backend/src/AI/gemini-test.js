@@ -1,14 +1,20 @@
 import {GoogleGenAI} from '@google/genai';
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
-const ai = new GoogleGenAI({apiKey: GEMINI_API_KEY});
+export async function analyzeContent(content) {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const model = process.env.GEMINI_AI_MODEL?.trim();
 
-async function main() {
+  if (!apiKey || !model) {
+    const error = new Error("GEMINI_API_KEY and GEMINI_AI_MODEL must be configured.");
+    error.code = "AI_NOT_CONFIGURED";
+    throw error;
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
   const response = await ai.models.generateContent({
-    model: 'gemini-3.5-flash-lite',
-    contents: 'Why is the sky blue?',
+    model,
+    contents: content
   });
-  console.log(response.text);
-}
 
-main();
+  return response.text;
+}

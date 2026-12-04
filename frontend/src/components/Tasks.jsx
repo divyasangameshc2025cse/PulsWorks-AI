@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -50,6 +50,15 @@ const Tasks = () => {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [uploadingTaskId, setUploadingTaskId] = useState(null);
     const [deletingImageId, setDeletingImageId] = useState(null);
+    const [summarizingTaskId, setSummarizingTaskId] = useState(null);
+    const [summaries, setSummaries] = useState({});
+    const [chatMessages, setChatMessages] = useState([
+        { role: "assistant", content: "Hi! Ask me anything about your tasks." },
+    ]);
+    const [chatInput, setChatInput] = useState("");
+    const [isChatSending, setIsChatSending] = useState(false);
+    const [chatError, setChatError] = useState("");
+    const chatEndRef = useRef(null);
     const [error, setError] = useState("");
     const {
         register,
@@ -66,6 +75,10 @@ const Tasks = () => {
             .then((response) => setTasks(Array.isArray(response.data) ? response.data : []))
             .catch((requestError) => setError(requestErrorMessage(requestError)));
     }, []);
+
+    useEffect(() => {
+        chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, [chatMessages, isChatSending]);
 
     const visibleTasks = useMemo(
         () => activeFilter === "All"
@@ -170,6 +183,56 @@ const Tasks = () => {
         }
     };
 
+    const handleSummarizeTask = async (task) => {
+        setError("");
+        setSummarizingTaskId(taskId(task));
+        try {
+            const response = await api.post(`/ai/summarize/${taskId(task)}`);
+            setSummaries((currentSummaries) => ({
+                ...currentSummaries,
+                [taskId(task)]: response.data.summary,
+            }));
+        } catch (requestError) {
+            setError(requestErrorMessage(requestError));
+        } finally {
+            setSummarizingTaskId(null);
+        }
+    };
+
+    const handleChatSubmit = async (event) => {
+        event.preventDefault();
+        const message = chatInput.trim();
+        if (!message || isChatSending) return;
+
+        const conversation = [
+            ...chatMessages.slice(-10),
+            { role: "user", content: message },
+        ].map(({ role, content }) => `${role === "user" ? "User" : "Assistant"}: ${content}`).join("\n");
+
+        setChatInput("");
+        setChatError("");
+        setChatMessages((currentMessages) => [...currentMessages, { role: "user", content: message }]);
+        setIsChatSending(true);
+
+        try {
+            const response = await api.post("/ai/analyse", {
+                content: `You are a helpful, concise task management assistant. Continue this conversation:\n${conversation}\nAssistant:`,
+            });
+            const reply = response.data.result;
+            if (typeof reply !== "string" || !reply.trim()) {
+                throw new Error("The AI returned an empty response. Please try again.");
+            }
+            setChatMessages((currentMessages) => [
+                ...currentMessages,
+                { role: "assistant", content: reply.trim() },
+            ]);
+        } catch (requestError) {
+            setChatError(requestErrorMessage(requestError));
+        } finally {
+            setIsChatSending(false);
+        }
+    };
+
     return (
         <div className="tasks-layout">
             <section className="tasks-board" aria-labelledby="tasks-heading">
@@ -256,6 +319,11 @@ const Tasks = () => {
                         <article className="task-card" key={taskId(task)}>
                             <Link className="task-card-title" to={`/task/${taskId(task)}`}>{task.title}</Link>
                             {task.description && <p className="task-description">{task.description}</p>}
+                            {summaries[taskId(task)] && (
+                                <p className="task-summary" aria-live="polite">
+                                    <strong>AI summary:</strong> {summaries[taskId(task)]}
+                                </p>
+                            )}
                             {task.images?.length > 0 && (
                                 <div className="task-card-images" aria-label="Task images">
                                     {task.images.map((image) => (
@@ -292,6 +360,15 @@ const Tasks = () => {
                                     ? `Due ${new Date(task.dueDate).toLocaleDateString()}`
                                     : `Owner · ${task.owner}`}
                             </p>
+                            <button
+                                className="task-action-summarize"
+                                type="button"
+                                disabled={summarizingTaskId !== null}
+                                aria-busy={summarizingTaskId === taskId(task)}
+                                onClick={() => handleSummarizeTask(task)}
+                            >
+                                {summarizingTaskId === taskId(task) ? "Summarizing..." : "Summerize"}
+                            </button>
                             <div className="task-actions">
                                 <label className="task-action-upload">
                                     {uploadingTaskId === taskId(task) ? "Uploading..." : "Add file"}
@@ -336,6 +413,41 @@ const Tasks = () => {
                     {tasks.length === 0 && <p className="activity-empty">Task updates will show up here.</p>}
                 </div>
             </aside>
+            {/* <section className="ai-chat-widget" aria-label="AI chat assistant">
+                <header className="ai-chat-header">
+                    <h2>AI Assistant</h2>
+                    <span>Task chat</span>
+                </header>
+                <div className="ai-chat-messages" role="log" aria-live="polite" aria-relevant="additions">
+                    {chatMessages.map((message, index) => (
+                        <div
+                            className={`ai-chat-message ${message.role}`}
+                            key={`${message.role}-${index}`}
+                        >
+                            <span className="ai-chat-message-label">
+                                {message.role === "user" ? "You" : "AI"}
+                            </span>
+                            <p>{message.content}</p>
+                        </div>
+                    ))}
+                    {isChatSending && <p className="ai-chat-pending">AI is thinking...</p>}
+                    <div ref={chatEndRef} />
+                </div>
+                {chatError && <p className="ai-chat-error" role="alert">{chatError}</p>}
+                <form className="ai-chat-form" onSubmit={handleChatSubmit}>
+                    <input
+                        type="text"
+                        aria-label="Message AI assistant"
+                        placeholder="Ask about your tasks..."
+                        value={chatInput}
+                        onChange={(event) => setChatInput(event.target.value)}
+                        disabled={isChatSending}
+                    />
+                    <button type="submit" disabled={isChatSending || !chatInput.trim()}>
+                        {isChatSending ? "..." : "Send"}
+                    </button>
+                </form>
+            </section> */}
         </div>
     );
 };

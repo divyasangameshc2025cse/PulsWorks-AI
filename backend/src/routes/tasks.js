@@ -145,6 +145,21 @@ router.post("/:id/images", parseImageUpload, async (req, res) => {
     return res.json(task);
 });
 
+router.post("/", (req, res) => {
+    const { title, description = '', status = 'To Do', owner } = req.body;
+    Task.insertOne({
+        title: title,
+        description: description,
+        status: status,
+        owner: owner,
+        userId: req.user.userId
+    }).then((result) => {
+        res.json(result);
+    }).catch((err) => {
+        res.status(400).json({ error: err });
+    })
+});
+
 router.delete("/:id/images/:imageId", async (req, res) => {
     if (!hasCloudinaryConfig()) {
         return res.status(503).json({ message: "Image uploads are not configured. Set the Cloudinary environment variables." });
@@ -185,6 +200,7 @@ router.delete("/:id/images/:imageId", async (req, res) => {
         console.error("Saving task after image deletion failed:", error.message);
         return res.status(500).json({ message: "The image was removed from storage, but the task could not be updated." });
     }
+
 
     return res.json(task);
 });
@@ -236,44 +252,44 @@ router.put("/:id", (req, res) => {
     // const { title, description, status, owner } = req.body
     Task.findByIdAndUpdate(
         req.params.id,
-        {$set: req.body},
+        { $set: req.body },
         {
-            returnDocument:"after",
-            runValidators:true
+            returnDocument: "after",
+            runValidators: true
         }
-    ).then((result)=>{
-        if(!result){
-            res.status(404).json({message:"Task not found"})
+    ).then((result) => {
+        if (!result) {
+            res.status(404).json({ message: "Task not found" })
         }
 
-        res.json({message:"Updated Successfuly",updatedTask:result})
+        res.json({ message: "Updated Successfuly", updatedTask: result })
 
-    }).catch((err)=>{
-        res.status(400).json({error: err})
+    }).catch((err) => {
+        res.status(400).json({ error: err })
     })
-  
+
 })
 
 // let updatedTask = {}
-    // tasks = tasks.map((el) => {
-    //     if (el.id === Number(req.params.id)) {
-    //         updatedTask = {
-    //             id: el.id,
-    //             title: title || el.title,
-    //             description: description || el.description,
-    //             status: status || el.status,
-    //             owner: owner || el.owner
-    //         }
-    //         return updatedTask
-    //     } else {
-    //         return el
-    //     }
-    // }
-    // )
-    // res.json({
-    //     message: "task updated",
-    //     updatedTask: updatedTask
-    // })
+// tasks = tasks.map((el) => {
+//     if (el.id === Number(req.params.id)) {
+//         updatedTask = {
+//             id: el.id,
+//             title: title || el.title,
+//             description: description || el.description,
+//             status: status || el.status,
+//             owner: owner || el.owner
+//         }
+//         return updatedTask
+//     } else {
+//         return el
+//     }
+// }
+// )
+// res.json({
+//     message: "task updated",
+//     updatedTask: updatedTask
+// })
 
 router.delete("/:id", (req, res) => {
     Task.findByIdAndDelete(req.params.id).then((result) => {
@@ -295,5 +311,8 @@ router.delete("/:id", (req, res) => {
 //     message: "Successfully deleted",
 //     tasks: tasks
 // })
+
+
+
 
 export default router

@@ -1,15 +1,16 @@
 import mongoose from "mongoose";
+import workspace from "./workspace";
 
 const taskSchema = new mongoose.Schema({
-    title:{
-        type:String ,
-        required:true,
-        trim : true
+    title: {
+        type: String,
+        required: true,
+        trim: true
     },
-    owner :{
-        type:String,
-        required:true,
-        trim:true
+    owner: {
+        type: String,
+        required: true,
+        trim: true
     },
     status: {
         type: String,
@@ -25,14 +26,24 @@ const taskSchema = new mongoose.Schema({
         type: Date,
         default: null
     },
-    description:{
+    description: {
         type: String,
         required: false,
     },
-    userId:{
+    userId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "User",
         required: true
+    },
+    taskVisibility: {
+        type: String,
+        enum: ["Private", "Public"],
+        default: "Private"
+    },
+    workspace: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Workspace",
+        required: false
     },
     images: [{
         url: {
@@ -50,6 +61,6 @@ const taskSchema = new mongoose.Schema({
     }]
 });
 
-const Task = mongoose.model("Tasks",taskSchema,"tasks");
+const Task = mongoose.model("Tasks", taskSchema, "tasks");
 
 export default Task;
