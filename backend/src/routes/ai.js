@@ -1,7 +1,7 @@
 import { Router } from "express";
 import mongoose from "mongoose";
 import { analyzeContent } from "../AI/gemini-test.js";
-import Task from "../models/Tasks.js";
+import { findAccessibleTask } from "../middlewares/taskAccess.js";
 
 const router = Router();
 
@@ -35,7 +35,7 @@ router.post("/analyse/:taskId", async (req, res) => {
 
     let task;
     try {
-        task = await Task.findOne({ _id: req.params.taskId, userId: req.user.userId });
+        task = await findAccessibleTask(req.params.taskId, req.user.userId);
     } catch (error) {
         console.error("Loading task for AI analysis failed:", error.message);
         return res.status(500).json({ message: "Could not load the task for analysis." });
@@ -62,7 +62,7 @@ router.post("/summarize/:taskId", async (req, res) => {
 
     let task;
     try {
-        task = await Task.findOne({ _id: req.params.taskId, userId: req.user.userId });
+        task = await findAccessibleTask(req.params.taskId, req.user.userId);
     } catch (error) {
         console.error("Loading task for summarization failed:", error.message);
         return res.status(500).json({ message: "Could not load the task for summarization." });

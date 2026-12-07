@@ -1,5 +1,4 @@
 import mongoose from "mongoose";
-import workspace from "./workspace";
 
 const taskSchema = new mongoose.Schema({
     title: {

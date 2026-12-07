@@ -45,6 +45,14 @@ const statusClass = (status) => {
 const Tasks = () => {
     const { isActivityOpen } = useOutletContext();
     const [tasks, setTasks] = useState([]);
+    const [workspaces, setWorkspaces] = useState([]);
+    const [selectedWorkspaceId, setSelectedWorkspaceId] = useState("");
+    const [workspaceMembers, setWorkspaceMembers] = useState([]);
+    const [workspaceName, setWorkspaceName] = useState("");
+    const [inviteEmail, setInviteEmail] = useState("");
+    const [workspaceMessage, setWorkspaceMessage] = useState("");
+    const [workspaceError, setWorkspaceError] = useState("");
+    const [isCreatingWorkspace, setIsCreatingWorkspace] = useState(false);
     const [editingTask, setEditingTask] = useState(null);
     const [activeFilter, setActiveFilter] = useState("All");
     const [isFormOpen, setIsFormOpen] = useState(false);
@@ -71,10 +79,36 @@ const Tasks = () => {
     });
 
     useEffect(() => {
-        api.get("/tasks")
-            .then((response) => setTasks(Array.isArray(response.data) ? response.data : []))
-            .catch((requestError) => setError(requestErrorMessage(requestError)));
+        api.get("/workspace")
+            .then((response) => setWorkspaces(Array.isArray(response.data) ? response.data : []))
+            .catch((requestError) => setWorkspaceError(requestErrorMessage(requestError)));
     }, []);
+
+    useEffect(() => {
+        let isCurrent = true;
+        const params = selectedWorkspaceId ? { workspaceId: selectedWorkspaceId } : {};
+        api.get("/tasks", { params })
+            .then((response) => {
+                if (isCurrent) setTasks(Array.isArray(response.data) ? response.data : []);
+            })
+            .catch((requestError) => {
+                if (isCurrent) setError(requestErrorMessage(requestError));
+            });
+
+        if (selectedWorkspaceId) {
+            api.get(`/workspace/${selectedWorkspaceId}/members`)
+                .then((response) => {
+                    if (isCurrent) setWorkspaceMembers(Array.isArray(response.data) ? response.data : []);
+                })
+                .catch((requestError) => {
+                    if (isCurrent) setWorkspaceError(requestErrorMessage(requestError));
+                });
+        }
+
+        return () => {
+            isCurrent = false;
+        };
+    }, [selectedWorkspaceId]);
 
     useEffect(() => {
         chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -99,6 +133,7 @@ const Tasks = () => {
             ...values,
             dueDate: values.dueDate || null,
             owner: editingTask?.owner || defaultOwner,
+            ...(!editingTask && selectedWorkspaceId ? { workspaceId: selectedWorkspaceId } : {}),
         };
         try {
             if (editingTask) {
@@ -115,6 +150,43 @@ const Tasks = () => {
             closeForm();
         } catch (requestError) {
             setError(requestErrorMessage(requestError));
+        }
+    };
+
+    const handleCreateWorkspace = async (event) => {
+        event.preventDefault();
+        const name = workspaceName.trim();
+        if (!name) return;
+
+        setWorkspaceError("");
+        setWorkspaceMessage("");
+        try {
+            const response = await api.post("/workspace/add", { name });
+            const createdWorkspace = { ...response.data.result, role: "Admin" };
+            setWorkspaces((current) => [...current, createdWorkspace]);
+            setSelectedWorkspaceId(String(createdWorkspace._id));
+            setWorkspaceName("");
+            setIsCreatingWorkspace(false);
+            setWorkspaceMessage("Workspace created.");
+        } catch (requestError) {
+            setWorkspaceError(requestErrorMessage(requestError));
+        }
+    };
+
+    const handleInviteMember = async (event) => {
+        event.preventDefault();
+        if (!selectedWorkspaceId || !inviteEmail.trim()) return;
+
+        setWorkspaceError("");
+        setWorkspaceMessage("");
+        try {
+            await api.post(`/workspace/addUser/${selectedWorkspaceId}`, { email: inviteEmail.trim() });
+            const response = await api.get(`/workspace/${selectedWorkspaceId}/members`);
+            setWorkspaceMembers(response.data);
+            setInviteEmail("");
+            setWorkspaceMessage("Member added to workspace.");
+        } catch (requestError) {
+            setWorkspaceError(requestErrorMessage(requestError));
         }
     };
 
@@ -251,6 +323,65 @@ const Tasks = () => {
                         + New Task
                     </button>
                 </div>
+
+                <section className="workspace-controls" aria-label="Workspace management">
+                    <label>
+                        Current workspace
+                        <select
+                            value={selectedWorkspaceId}
+                            onChange={(event) => {
+                                setSelectedWorkspaceId(event.target.value);
+                                setTasks([]);
+                                setWorkspaceMembers([]);
+                                setWorkspaceError("");
+                                setWorkspaceMessage("");
+                            }}
+                        >
+                            <option value="">Personal tasks</option>
+                            {workspaces.map((workspace) => (
+                                <option key={workspace._id} value={workspace._id}>{workspace.name}</option>
+                            ))}
+                        </select>
+                    </label>
+                    <button className="modal-cancel" type="button" onClick={() => setIsCreatingWorkspace((open) => !open)}>
+                        {isCreatingWorkspace ? "Cancel" : "Create workspace"}
+                    </button>
+                    {selectedWorkspaceId && workspaces.find((workspace) => String(workspace._id) === selectedWorkspaceId)?.role === "Admin" && (
+                        <form className="workspace-invite-form" onSubmit={handleInviteMember}>
+                            <label htmlFor="workspace-invite-email">Invite by account email</label>
+                            <input
+                                id="workspace-invite-email"
+                                type="email"
+                                value={inviteEmail}
+                                onChange={(event) => setInviteEmail(event.target.value)}
+                                placeholder="name@example.com"
+                                required
+                            />
+                            <button className="modal-cancel" type="submit">Add member</button>
+                        </form>
+                    )}
+                </section>
+                {isCreatingWorkspace && (
+                    <form className="workspace-create-form" onSubmit={handleCreateWorkspace}>
+                        <label htmlFor="workspace-name">Workspace name</label>
+                        <input
+                            id="workspace-name"
+                            value={workspaceName}
+                            onChange={(event) => setWorkspaceName(event.target.value)}
+                            maxLength={100}
+                            placeholder="e.g. Product team"
+                            required
+                        />
+                        <button className="primary-button" type="submit">Create</button>
+                    </form>
+                )}
+                {workspaceError && <p className="request-error" role="alert">{workspaceError}</p>}
+                {workspaceMessage && <p className="workspace-message" role="status">{workspaceMessage}</p>}
+                {selectedWorkspaceId && workspaceMembers.length > 0 && (
+                    <p className="workspace-members">
+                        Members: {workspaceMembers.map((member) => member.name).join(", ")}
+                    </p>
+                )}
 
                 {isFormOpen && (
                     <div className="task-modal-backdrop" onMouseDown={(event) => {

@@ -1,7 +1,9 @@
 import { Router } from "express"
 import multer from "multer";
 import { v2 as cloudinary } from "cloudinary";
-import Task from "../models/Tasks.js"
+import mongoose from "mongoose";
+import Task from "../models/Tasks.js";
+import { findAccessibleTask, isWorkspaceMember } from "../middlewares/taskAccess.js";
 
 
 const router = Router()
@@ -74,37 +76,45 @@ const uploadToCloudinary = (file) => new Promise((resolve, reject) => {
 // }]
 // let nextId = 3
 
-router.get("/", (req, res) => {
-    Task.find({ userId: req.user.userId }).then((result) => {
-        res.json(result);
-    }).catch((err) => {
-        res.status(400).json({ error: err });
-    });
+router.get("/", async (req, res) => {
+    try {
+        let filter;
+        if (req.query.workspaceId) {
+            if (!mongoose.isValidObjectId(req.query.workspaceId)) {
+                return res.status(400).json({ message: "Invalid workspace ID" });
+            }
+            if (!await isWorkspaceMember(req.query.workspaceId, req.user.userId)) {
+                return res.status(403).json({ message: "You are not a member of this workspace" });
+            }
+            filter = { workspace: req.query.workspaceId };
+        } else {
+            filter = { userId: req.user.userId, workspace: null };
+        }
+
+        return res.json(await Task.find(filter));
+    } catch (error) {
+        console.error("Loading tasks failed:", error);
+        return res.status(500).json({ message: "Failed to load tasks" });
+    }
 });
 
-router.get("/:id", (req, res) => {
-    Task.findOne({ _id: req.params.id, userId: req.user.userId }).then((result) => {
+router.get("/:id", async (req, res) => {
+    try {
+        const result = await findAccessibleTask(req.params.id, req.user.userId);
         if (!result) {
             return res.status(404).json({ message: "Task not found" });
         }
-        res.json(result)
-    }).catch((err) => {
-        res.status(400).json({ error: err })
-    })
+        return res.json(result);
+    } catch (error) {
+        console.error("Loading task failed:", error);
+        return res.status(500).json({ message: "Failed to load task" });
+    }
 });
 
 router.post("/:id/images", parseImageUpload, async (req, res) => {
-    if (!req.file) {
-        return res.status(400).json({ message: "Choose an image to upload" });
-    }
-
-    if (!hasCloudinaryConfig()) {
-        return res.status(503).json({ message: "Image uploads are not configured. Set the Cloudinary environment variables." });
-    }
-
     let task;
     try {
-        task = await Task.findOne({ _id: req.params.id, userId: req.user.userId });
+        task = await findAccessibleTask(req.params.id, req.user.userId);
     } catch (error) {
         console.error("Finding task for image upload failed:", error.message);
         return res.status(500).json({ message: "Could not load the task for image upload." });
@@ -112,6 +122,14 @@ router.post("/:id/images", parseImageUpload, async (req, res) => {
 
     if (!task) {
         return res.status(404).json({ message: "Task not found" });
+    }
+
+    if (!req.file) {
+        return res.status(400).json({ message: "Choose an image to upload" });
+    }
+
+    if (!hasCloudinaryConfig()) {
+        return res.status(503).json({ message: "Image uploads are not configured. Set the Cloudinary environment variables." });
     }
 
     configureCloudinary();
@@ -145,31 +163,44 @@ router.post("/:id/images", parseImageUpload, async (req, res) => {
     return res.json(task);
 });
 
-router.post("/weTask", (req, res) => {
-    const { title, description = '', status = 'To Do', owner } = req.body;
-    Task.insertOne({
-        title: title,
-        description: description,
-        status: status,
-        owner: owner,
-        userId: req.user.userId,
-        workspace: req.body.workspaceId,
-        taskVisibility: "Private"
-    }).then((result) => {
-        res.json(result);
-    }).catch((err) => {
-        res.status(400).json({ error: err });
-    })
-});
+const createTask = async (req, res) => {
+    const { title, description = "", status = "To Do", priority = "Medium", dueDate = null, owner } = req.body;
+    const { workspaceId } = req.body;
+
+    if (workspaceId && !mongoose.isValidObjectId(workspaceId)) {
+        return res.status(400).json({ message: "Invalid workspace ID" });
+    }
+    try {
+        if (workspaceId && !await isWorkspaceMember(workspaceId, req.user.userId)) {
+            return res.status(403).json({ message: "You are not a member of this workspace" });
+        }
+
+        const task = await Task.create({
+            title,
+            description,
+            status,
+            priority,
+            dueDate,
+            owner,
+            userId: req.user.userId,
+            ...(workspaceId ? { workspace: workspaceId } : {})
+        });
+        return res.status(201).json(task);
+    } catch (error) {
+        if (error.name === "ValidationError" || error.name === "CastError") {
+            return res.status(400).json({ message: error.message });
+        }
+        console.error("Creating task failed:", error);
+        return res.status(500).json({ message: "Failed to create task" });
+    }
+};
+
+router.post("/weTask", createTask);
 
 router.delete("/:id/images/:imageId", async (req, res) => {
-    if (!hasCloudinaryConfig()) {
-        return res.status(503).json({ message: "Image uploads are not configured. Set the Cloudinary environment variables." });
-    }
-
     let task;
     try {
-        task = await Task.findOne({ _id: req.params.id, userId: req.user.userId });
+        task = await findAccessibleTask(req.params.id, req.user.userId);
     } catch (error) {
         console.error("Finding task for image deletion failed:", error.message);
         return res.status(500).json({ message: "Could not load the task for image deletion." });
@@ -177,6 +208,10 @@ router.delete("/:id/images/:imageId", async (req, res) => {
 
     if (!task) {
         return res.status(404).json({ message: "Task not found" });
+    }
+
+    if (!hasCloudinaryConfig()) {
+        return res.status(503).json({ message: "Image uploads are not configured. Set the Cloudinary environment variables." });
     }
 
     const image = task.images.id(req.params.imageId);
@@ -211,34 +246,7 @@ router.delete("/:id/images/:imageId", async (req, res) => {
 
 
 
-router.post("/", (req, res) => {
-    console.log(req.body)
-    const {
-        title,
-        description = '',
-        status = 'To Do',
-        priority = 'Medium',
-        dueDate = null,
-        owner,
-    } = req.body
-
-    Task.insertOne({
-        title: title,
-        description: description,
-        status: status,
-        priority: priority,
-        dueDate: dueDate,
-        owner: owner,
-        userId: req.user.userId
-
-    }).then((result) => {
-        res.json(result)
-
-    }).catch((err) => {
-        console.log(err)
-        res.status(400).json({ error: err })
-    })
-})
+router.post("/", createTask);
 
 
 // res.json(tasks)
@@ -250,27 +258,25 @@ router.post("/", (req, res) => {
 //     owner: owner
 // }]
 
-router.put("/:id", (req, res) => {
-    // const { title, description, status, owner } = req.body
-    Task.findByIdAndUpdate(
-        req.params.id,
-        { $set: req.body },
-        {
-            returnDocument: "after",
-            runValidators: true
-        }
-    ).then((result) => {
-        if (!result) {
-            res.status(404).json({ message: "Task not found" })
+router.put("/:id", async (req, res) => {
+    try {
+        const task = await findAccessibleTask(req.params.id, req.user.userId);
+        if (!task) {
+            return res.status(404).json({ message: "Task not found" });
         }
 
-        res.json({ message: "Updated Successfuly", updatedTask: result })
-
-    }).catch((err) => {
-        res.status(400).json({ error: err })
-    })
-
-})
+        const allowedFields = ["title", "description", "status", "priority", "dueDate", "owner"];
+        for (const field of allowedFields) {
+            if (Object.hasOwn(req.body, field)) {
+                task.set(field, req.body[field]);
+            }
+        }
+        const updatedTask = await task.save();
+        return res.json({ message: "Updated Successfully", updatedTask });
+    } catch (error) {
+        return res.status(400).json({ message: error.message });
+    }
+});
 
 // let updatedTask = {}
 // tasks = tasks.map((el) => {
@@ -293,15 +299,18 @@ router.put("/:id", (req, res) => {
 //     updatedTask: updatedTask
 // })
 
-router.delete("/:id", (req, res) => {
-    Task.findByIdAndDelete(req.params.id).then((result) => {
-        if (!result) {
-            res.status(404).json({ message: "Task not found" })
+router.delete("/:id", async (req, res) => {
+    try {
+        const task = await findAccessibleTask(req.params.id, req.user.userId);
+        if (!task) {
+            return res.status(404).json({ message: "Task not found" });
         }
-        res.json({ message: "Deleted Successfuly", deletedTask: result })
-    }).catch((err) => {
-        res.status(400).json({ error: err })
-    })
+        await task.deleteOne();
+        return res.json({ message: "Deleted Successfully", deletedTask: task });
+    } catch (error) {
+        console.error("Deleting task failed:", error);
+        return res.status(500).json({ message: "Failed to delete task" });
+    }
 })
 //  const task = tasks.find((el) => el.id === Number(req.params.id))
 // if(!task){

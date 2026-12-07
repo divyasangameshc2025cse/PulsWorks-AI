@@ -184,6 +184,59 @@ button {
   font-size: 23px;
 }
 
+.workspace-controls,
+.workspace-create-form,
+.workspace-invite-form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.workspace-controls {
+  margin-bottom: 16px;
+  padding: 14px;
+  border: 1px solid #d6deea;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.workspace-controls > label,
+.workspace-create-form label,
+.workspace-invite-form label {
+  display: flex;
+  min-width: 180px;
+  flex-direction: column;
+  gap: 5px;
+  color: #334864;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.workspace-controls select,
+.workspace-create-form input,
+.workspace-invite-form input {
+  min-height: 36px;
+  padding: 0 9px;
+  border: 1px solid #aeb8c7;
+  border-radius: 5px;
+  background: #fff;
+}
+
+.workspace-invite-form {
+  flex: 1;
+}
+
+.workspace-create-form {
+  margin: 0 0 14px;
+}
+
+.workspace-message,
+.workspace-members {
+  color: #34506f;
+  font-size: 13px;
+}
+
 .primary-button {
   min-height: 38px;
   padding: 0 18px;
@@ -788,11 +841,17 @@ button {
 .modal-cancel {
   min-height: 38px;
   padding: 0 16px;
-  border: 0;
+  border: 1px solid #9eacbf;
+  border-radius: 5px;
   color: #203d62;
-  background: transparent;
+  background: #fff;
   font-size: 12px;
   font-weight: 700;
+}
+
+.modal-cancel:hover {
+  border-color: #315783;
+  background: #f2f6fa;
 }
 
 .task-card-meta {

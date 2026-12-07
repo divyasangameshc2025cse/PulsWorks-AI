@@ -2,12 +2,18 @@ import mongoose from 'mongoose';
 const wsUserMapSchema = new mongoose.Schema({
   UserId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref:"user",
+    ref: "User",
     required: true
   },
   workspaceId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref:"workspace",
+    ref: "Workspace",
+    required: true
+  },
+  role: {
+    type: String,
+    enum: ["Admin", "Member"],
+    default: "Member",
     required: true
   }
 });
