@@ -11,14 +11,17 @@ import aiLimiter from "./middlewares/rate-limit.js";
 // import io from "./sockets/sockets.js"
 import http from "http";
 import { Server } from "socket.io";
-import registerSocketHandlers from "./socket-test.js";
 import socketAuth from "./sockets/socketAuth.js";
 import SocketHandler from "./sockets/socketHandler.js"
 
 const app= express()
 const server = http.createServer(app);
-const io =  new Server(server);
-registerSocketHandlers(io);
+const io = new Server(server, {
+    cors: {
+        origin: process.env.FRONTEND_URL || "http://localhost:5173",
+        methods: ["GET", "POST"]
+    }
+});
 app.use(express.json());
 app.use(cors())
 
@@ -32,8 +35,8 @@ app.use("/api/workspace", workspaceRouter);
 // app.listen(3000,()=>{
 //     console.log("API running at http://localhost:3000")
 // })
-io.use(socketAuth);
 
+io.use(socketAuth);
 SocketHandler(io)
 
 

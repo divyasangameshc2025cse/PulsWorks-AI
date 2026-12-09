@@ -1,0 +1,13 @@
+FROM node:26-alphine
+
+WORKDIR ./build-backend
+
+COPY package.json package-lock.json
+
+RUN npm install
+
+COPY . .
+
+EXPOSE 3000
+
+CMD [ "npm", "run", "dev" ]
