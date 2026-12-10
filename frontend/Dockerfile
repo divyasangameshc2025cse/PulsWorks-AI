@@ -1,28 +1,16 @@
-# syntax=docker/dockerfile:1
+FROM node:26.13.1-alpine AS build
 
-ARG NODE_VERSION=26.13.1
-FROM node:${NODE_VERSION}-alpine
+WORKDIR /app
 
-# Set environment to development so Vite and React dev tools work properly
-ENV NODE_ENV=development
+COPY package*.json ./
+RUN npm ci
 
-WORKDIR /usr/src/app
+COPY . .
+RUN npm run build
 
-# Install ALL dependencies (including devDependencies like Vite and @vitejs/plugin-react)
-RUN --mount=type=bind,source=package.json,target=package.json \
-    --mount=type=bind,source=package-lock.json,target=package-lock.json \
-    --mount=type=cache,target=/root/.npm \
-    npm ci
+FROM nginx:alpine
 
-# Ensure the 'node' user owns /usr/src/app and all copied files
-COPY --chown=node:node . .
-RUN chown -R node:node /usr/src/app
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
 
-# Switch to the non-root user
-USER node
-
-# Expose Vite's default port (or 8080 if you configured Vite to use 8080)
-EXPOSE 5173
-
-# Run Vite with --host so it is accessible outside the container
-CMD ["npm", "run", "dev", "--", "--host"]
+EXPOSE 80
