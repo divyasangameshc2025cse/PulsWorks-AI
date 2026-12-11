@@ -9,11 +9,10 @@ jobs:
   sample-test:
     runs-on: ubuntu-latest
 
-    step:
+    steps:
       - name: print something 
         run: echo 'I am printing the message'
 
-    step:
       - name: I can make CI checks
         run: echo 'CI validation goes here'
 
