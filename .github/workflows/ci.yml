@@ -1,90 +1,90 @@
-name: my CI file
-
-on:
-  push:
-    branches:
-      - main
-
-jobs:
-  sample-test:
-    runs-on: ubuntu-latest
-    steps:
-      - name: I need to print something
-        run: echo 'I am printing it via the github actions'
-
-      - name: Run tests here
-        run: echo 'I am running the tests via github actions'
-# # name: This is my CI file
-
-# # on:
-# #   push:
-# #     branches:
-# #       - main
-
-# # jobs:
-# #   sample-test:
-# #     runs-on: ubuntu-latest
-
-# #     steps:
-# #       - name: print something 
-# #         run: echo 'I am printing the message'
-
-# #       - name: I can make CI checks
-# #         run: echo 'CI validation goes here'
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-# name: CI/CD
+# name: my CI file
 
 # on:
-#   pull_request:
-#     branches:
-#       - main
 #   push:
 #     branches:
 #       - main
 
-# permissions:
-#   contents: read
-
 # jobs:
-#   backend-test:
-#     name: Backend tests
+#   sample-test:
 #     runs-on: ubuntu-latest
 #     steps:
-#       - name: Check out repository
-#         uses: actions/checkout@v4
+#       - name: I need to print something
+#         run: echo 'I am printing it via the github actions'
 
-#       - name: Set up Node.js
-#         uses: actions/setup-node@v4
-#         with:
-#           node-version: 26.13.1
-#           cache: npm
-#           cache-dependency-path: backend/package-lock.json
+#       - name: Run tests here
+#         run: echo 'I am running the tests via github actions'
+# # # name: This is my CI file
 
-#       - name: Install backend dependencies
-#         working-directory: backend
-#         run: npm ci
+# # # on:
+# # #   push:
+# # #     branches:
+# # #       - main
 
-#       - name: Run backend tests
-#         working-directory: backend
-#         run: npm test
+# # # jobs:
+# # #   sample-test:
+# # #     runs-on: ubuntu-latest
+
+# # #     steps:
+# # #       - name: print something 
+# # #         run: echo 'I am printing the message'
+
+# # #       - name: I can make CI checks
+# # #         run: echo 'CI validation goes here'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+name: CI/CD
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  backend-test:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26.13.1
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Run backend tests
+        working-directory: backend
+        run: npm test
 
 #   frontend-check:
 #     name: Frontend lint and build
